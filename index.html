@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Gift Hunter ULTIMATE 🎁🧭</title>
+
+<style>
+body{
+  font-family:Arial;
+  text-align:center;
+  background:#0f172a;
+  color:white;
+}
+
+button{
+  padding:10px;
+  margin:10px;
+  border:none;
+  border-radius:10px;
+}
+
+#bar{
+  width:80%;
+  height:20px;
+  background:#333;
+  margin:auto;
+  border-radius:10px;
+  overflow:hidden;
+}
+
+#heat{
+  height:100%;
+  width:0%;
+  background:blue;
+  transition:0.2s;
+}
+
+canvas{
+  background:#111827;
+  border-radius:10px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>🎁 GIFT HUNTER ULTIMATE 🧭</h2>
+
+<p id="status">👉 Guarda el regalo primero</p>
+
+<button onclick="saveGift()">📍 Guardar regalo</button>
+<button onclick="startTracking()">🚶 Buscar</button>
+<button onclick="stopTracking()">🛑 Parar</button>
+
+<h3 id="distance">Distancia: --</h3>
+
+<h3>🧭 Dirección</h3>
+<canvas id="arrow" width="120" height="120"></canvas>
+
+<div id="bar"><div id="heat"></div></div>
+
+<p id="hint">Pista: --</p>
+
+<script>
+
+let giftPos=null;
+let watchId=null;
+let beepTimer=null;
+
+const arrowCanvas=document.getElementById("arrow");
+const ctx=arrowCanvas.getContext("2d");
+
+let audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+
+// 🔊 beep
+function beep(){
+ let o=new OscillatorNode(audioCtx);
+ let g=audioCtx.createGain();
+
+ o.frequency.value=800;
+ g.gain.value=0.1;
+
+ o.connect(g);
+ g.connect(audioCtx.destination);
+
+ o.start();
+ o.stop(audioCtx.currentTime+0.1);
+}
+
+// 📍 guardar regalo
+function saveGift(){
+
+ navigator.geolocation.getCurrentPosition(
+  pos=>{
+   giftPos=pos.coords;
+   document.getElementById("status").textContent="🎁 Regalo guardado!";
+  },
+
+  err=>{
+   alert("❌ Activa la ubicación");
+  }
+ );
+}
+
+// 🚶 buscar
+function startTracking(){
+
+ if(!giftPos){
+  alert("Primero guarda el regalo!");
+  return;
+ }
+
+ document.getElementById("status").textContent="📡 buscando...";
+
+ watchId=navigator.geolocation.watchPosition(
+
+  pos=>{
+
+   let d=getDistance(
+    giftPos.latitude,
+    giftPos.longitude,
+    pos.coords.latitude,
+    pos.coords.longitude
+   );
+
+   document.getElementById("distance").textContent=
+   "📏 "+d.toFixed(2)+" m";
+
+   updateRadar(d);
+   updateHint(d);
+   updateBeep(d);
+   updateArrow(pos);
+
+   if(d<2){
+    document.getElementById("status").textContent="🎉 ENCONTRADO!";
+   }
+
+  },
+
+  err=>{
+   alert("❌ GPS bloqueado");
+  },
+
+  {
+   enableHighAccuracy:true,
+   maximumAge:0,
+   timeout:10000
+  }
+ );
+}
+
+// 🛑 parar
+function stopTracking(){
+ if(watchId){
+  navigator.geolocation.clearWatch(watchId);
+  watchId=null;
+  document.getElementById("status").textContent="🛑 parado";
+ }
+
+ if(beepTimer) clearInterval(beepTimer);
+}
+
+// 🌡️ barra calor
+function updateRadar(d){
+
+ let percent=Math.max(0,100-d*5);
+ let heat=document.getElementById("heat");
+
+ heat.style.width=percent+"%";
+
+ if(percent<30) heat.style.background="blue";
+ else if(percent<60) heat.style.background="orange";
+ else heat.style.background="red";
+}
+
+// 🧠 pistas
+function updateHint(d){
+
+ let hint="";
+
+ if(d>20) hint="🥶 MUY LEJOS";
+ else if(d>10) hint="❄️ lejos";
+ else if(d>5) hint="🌡️ cerca";
+ else if(d>2) hint="🔥 MUY CERCA";
+ else hint="💥 AQUÍ ESTÁ";
+
+ document.getElementById("hint").textContent="Pista: "+hint;
+}
+
+// 🔊 pi pi pi
+function updateBeep(d){
+
+ if(beepTimer) clearInterval(beepTimer);
+
+ let speed=Math.max(150,d*80);
+
+ beepTimer=setInterval(()=>beep(),speed);
+}
+
+// 🧭 flecha
+function updateArrow(pos){
+
+ let dx=giftPos.longitude-pos.coords.longitude;
+ let dy=giftPos.latitude-pos.coords.latitude;
+
+ let angle=Math.atan2(dy,dx);
+
+ ctx.clearRect(0,0,120,120);
+
+ ctx.save();
+ ctx.translate(60,60);
+ ctx.rotate(angle);
+
+ ctx.beginPath();
+ ctx.moveTo(40,0);
+ ctx.lineTo(-20,-20);
+ ctx.lineTo(-10,0);
+ ctx.lineTo(-20,20);
+ ctx.closePath();
+
+ ctx.fillStyle="white";
+ ctx.fill();
+
+ ctx.restore();
+}
+
+// 📏 distancia
+function getDistance(lat1,lon1,lat2,lon2){
+
+ const R=6371000;
+ const toRad=x=>x*Math.PI/180;
+
+ let dLat=toRad(lat2-lat1);
+ let dLon=toRad(lon2-lon1);
+
+ let a=
+  Math.sin(dLat/2)**2 +
+  Math.cos(toRad(lat1))*
+  Math.cos(toRad(lat2))*
+  Math.sin(dLon/2)**2;
+
+ let c=2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+
+ return R*c;
+}
+
+</script>
+
+</body>
+  </html>
